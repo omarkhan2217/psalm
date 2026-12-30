@@ -53,8 +53,87 @@ final class PropertyTypeInvarianceTest extends TestCase
                         public ?object $other = null;
                     }
 
-                    final class ChildClass extends ParentClass {
+                    class ChildClass extends ParentClass {
                         use Other;
+                    }
+
+                    final class GrandChildClass extends ChildClass {}',
+            ],
+            'selfInTheDocblockOfATraitOfTheParentIsTheParent' => [
+                'code' => '<?php
+                    trait Other {
+                        /** @var self|null */
+                        public ?object $other = null;
+                    }
+
+                    class ParentClass {
+                        use Other;
+                    }
+
+                    class ChildClass extends ParentClass {}
+
+                    final class GrandChildClass extends ChildClass {
+                        /** @var ParentClass|null */
+                        public ?object $other = null;
+                    }',
+            ],
+            'selfInTheReadonlyDocblockOfATraitOfTheParentIsTheParent' => [
+                'code' => '<?php
+                    trait Other {
+                        /**
+                         * @var self|null
+                         * @readonly
+                         */
+                        public ?object $other = null;
+                    }
+
+                    class ParentClass {
+                        use Other;
+                    }
+
+                    final class ChildClass extends ParentClass {
+                        /**
+                         * @var self|null
+                         * @readonly
+                         */
+                        public ?object $other = null;
+                    }',
+            ],
+            'selfInTheDocblockOfATraitIsTheMostDistantClassUsingIt' => [
+                'code' => '<?php
+                    trait Other {
+                        /** @var self|null */
+                        public ?object $other = null;
+                    }
+
+                    class A {
+                        use Other;
+                    }
+
+                    class B extends A {}
+
+                    class C extends B {
+                        /** @var A|null */
+                        public ?object $other = null;
+                    }
+
+                    final class D extends C {
+                        /** @var A|null */
+                        public ?object $other = null;
+                    }',
+            ],
+            'parentInTheDocblockIsTheParentOfTheDeclaringClass' => [
+                'code' => '<?php
+                    class GrandParentClass {}
+
+                    class ParentClass extends GrandParentClass {
+                        /** @var parent|null */
+                        public ?object $other = null;
+                    }
+
+                    final class ChildClass extends ParentClass {
+                        /** @var GrandParentClass|null */
+                        public ?object $other = null;
                     }',
             ],
             'typedPropertyOfABuiltinClassOverriddenWithItsType' => [
@@ -714,7 +793,24 @@ final class PropertyTypeInvarianceTest extends TestCase
                         /** @var self|null */
                         public ?object $other = null;
                     }',
-                'error_message' => 'NonInvariantDocblockPropertyType',
+                'error_message' => 'has type ChildClass|null, not invariant with ParentClass::$other '
+                    . 'of type ParentClass|null',
+            ],
+            'parentInTheDocblockIsAnotherClassInTheChild' => [
+                'code' => '<?php
+                    class GrandParentClass {}
+
+                    class ParentClass extends GrandParentClass {
+                        /** @var parent|null */
+                        public ?object $other = null;
+                    }
+
+                    final class ChildClass extends ParentClass {
+                        /** @var parent|null */
+                        public ?object $other = null;
+                    }',
+                'error_message' => 'has type ParentClass|null, not invariant with ParentClass::$other '
+                    . 'of type GrandParentClass|null',
             ],
             'typedPropertyOfABuiltinClassOverriddenWithoutAType' => [
                 'code' => '<?php

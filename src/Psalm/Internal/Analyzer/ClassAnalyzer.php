@@ -1745,20 +1745,36 @@ final class ClassAnalyzer extends ClassLikeAnalyzer
             $codebase,
         );
 
-        // an imported type alias is the type it stands for, and self is the class that declares the property
+        // self is the class that declares the property, or the one using the trait that declares it
+        $self_storage = $codebase->properties->getSelfStorage(
+            $property_class_storage,
+            $fq_class_name . '::$' . $property_name,
+        );
+        // the overridden property is the one of the most distant ancestor, which is last in parent_classes
+        $guide_self_storage = $guide_class_storage;
+        if ($guide_class_storage->is_trait) {
+            foreach ($storage->parent_classes as $parent_class) {
+                $parent_storage = $codebase->classlike_storage_provider->get($parent_class);
+                if (($parent_storage->declaring_property_ids[$property_name] ?? null) === $guide_class_name) {
+                    $guide_self_storage = $parent_storage;
+                }
+            }
+        }
+
+        // an imported type alias is the type it stands for
         $guide_property_type = TypeExpander::expandUnion(
             $codebase,
             $guide_property_type,
-            $guide_class_name,
+            $guide_self_storage->name,
             null,
-            null,
+            $guide_self_storage->parent_class,
         );
         $property_type = TypeExpander::expandUnion(
             $codebase,
             $property_type,
-            $property_class_storage->is_trait ? $fq_class_name : $property_class_name,
+            $self_storage->name,
             null,
-            null,
+            $self_storage->parent_class,
         );
 
         if ($guide_property_storage->readonly
